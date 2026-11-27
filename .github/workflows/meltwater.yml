@@ -1,10 +1,8 @@
 name: Meltwater Capture · Adelante Panameñista
 
 on:
-  # Cron propio de GitHub Actions: funciona directo en git (repo público),
-  # sin cron-job.org ni Make. Cada 30 min + disparo manual.
-  schedule:
-    - cron: '*/30 * * * *'
+  # Disparo externo desde cron-job.org cada 2 horas (POST a .../dispatches).
+  # No usamos schedule interno para no duplicar la corrida.
   workflow_dispatch:
 
 concurrency:
@@ -29,7 +27,7 @@ jobs:
         env:
           MELTWATER_URL: ${{ secrets.MELTWATER_URL }}
           MELTWATER_PASSWORD: ${{ secrets.MELTWATER_PASSWORD }}
-          WORKER_INGEST_URL: ${{ secrets.WORKER_INGEST_URL }}   # https://monitoradelante.<sub>.workers.dev/ingest
+          WORKER_INGEST_URL: ${{ secrets.WORKER_INGEST_URL }}   # https://adelante-panamenista.<sub>.workers.dev/ingest
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}                 # mismo valor que el secret del worker
           JITTER_SECONDS: '45'
         run: |
