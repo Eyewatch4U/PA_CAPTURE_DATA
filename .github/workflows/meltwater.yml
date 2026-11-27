@@ -1,21 +1,21 @@
-name: Meltwater Capture · Adelante Panamá (hosted)
+name: Meltwater Capture · Adelante Panameñista
 
 on:
-  # Cron externo (cron-job.org) dispara vía workflow_dispatch cada 30 min.
+  # Cron propio de GitHub Actions: funciona directo en git (repo público),
+  # sin cron-job.org ni Make. Cada 30 min + disparo manual.
+  schedule:
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 concurrency:
   group: adelante-capture
   cancel-in-progress: false
 
-permissions:
-  contents: write
-
 jobs:
   capture:
-    name: Capturar y enviar al worker
+    name: Capturar y postear al Worker
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,17 +23,14 @@ jobs:
           python-version: '3.11'
       - name: Instalar Playwright + Chromium
         run: |
-          pip install playwright==1.47.0
+          pip install -r requirements.txt
           playwright install chromium --with-deps
-      - name: Ejecutar capture
+      - name: Capturar
         env:
           MELTWATER_URL: ${{ secrets.MELTWATER_URL }}
           MELTWATER_PASSWORD: ${{ secrets.MELTWATER_PASSWORD }}
-          # Entrega DIRECTA al worker de Cloudflare (sin Make):
-          INGEST_URL: ${{ secrets.INGEST_URL }}        # https://monitoradelante.<sub>.workers.dev/ingest-mw
-          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}         # mismo valor que el secret del worker
-          # Alternativa vía Make (dejar vacío si usás modo directo):
-          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+          WORKER_INGEST_URL: ${{ secrets.WORKER_INGEST_URL }}   # https://monitoradelante.<sub>.workers.dev/ingest
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}                 # mismo valor que el secret del worker
           JITTER_SECONDS: '45'
         run: |
           mkdir -p debug_output
@@ -46,6 +43,3 @@ jobs:
           name: debug-${{ github.run_id }}
           path: debug_output/
           retention-days: 7
-      - name: Resultado
-        if: always()
-        run: echo "Fin $(date -u '+%Y-%m-%d %H:%M:%S') UTC"
