@@ -1,0 +1,51 @@
+name: Meltwater Capture · Adelante Panamá (hosted)
+
+on:
+  # Cron externo (cron-job.org) dispara vía workflow_dispatch cada 30 min.
+  workflow_dispatch:
+
+concurrency:
+  group: adelante-capture
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    name: Capturar y enviar al worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Instalar Playwright + Chromium
+        run: |
+          pip install playwright==1.47.0
+          playwright install chromium --with-deps
+      - name: Ejecutar capture
+        env:
+          MELTWATER_URL: ${{ secrets.MELTWATER_URL }}
+          MELTWATER_PASSWORD: ${{ secrets.MELTWATER_PASSWORD }}
+          # Entrega DIRECTA al worker de Cloudflare (sin Make):
+          INGEST_URL: ${{ secrets.INGEST_URL }}        # https://monitoradelante.<sub>.workers.dev/ingest-mw
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}         # mismo valor que el secret del worker
+          # Alternativa vía Make (dejar vacío si usás modo directo):
+          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+          JITTER_SECONDS: '45'
+        run: |
+          mkdir -p debug_output
+          python capture_meltwater.py 2>&1 | tee debug_output/full_log.txt
+          exit ${PIPESTATUS[0]}
+      - name: Subir debug (si falla)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-${{ github.run_id }}
+          path: debug_output/
+          retention-days: 7
+      - name: Resultado
+        if: always()
+        run: echo "Fin $(date -u '+%Y-%m-%d %H:%M:%S') UTC"
